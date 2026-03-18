@@ -34,11 +34,78 @@ npm install
 ### Run
 
 ```bash
-npm run dev    # build + start (first run, or after editing source)
-npm start      # start only (if already built)
+npm run dev    # build + launch Electron window (first run, or after editing source)
+npm start      # build + launch (alias for the above)
+npm run standalone  # run as a plain web server at http://localhost:3535 (no Electron)
 ```
 
-The app opens automatically in your default browser at `http://localhost:3535`.
+The app opens as a native desktop window powered by Electron.
+
+---
+
+## Building a distributable binary
+
+The app is packaged with [electron-builder](https://www.electron.build/). Each platform produces a self-contained installer — end users do not need Node.js installed.
+
+### Prerequisites
+
+Install the project dependencies first:
+
+```bash
+npm install
+```
+
+### Build for your current platform
+
+```bash
+npm run dist
+```
+
+### Build for a specific platform
+
+| Command | Output | Platform |
+|---|---|---|
+| `npm run dist:mac` | `.dmg` (universal: x64 + arm64) | macOS |
+| `npm run dist:win` | `.exe` NSIS installer | Windows (x64) |
+
+> Cross-compilation is limited: building a Windows installer from macOS requires Wine, and vice versa. The recommended approach is to build on the target platform (e.g. via CI).
+
+Output files are placed in the `release/` directory.
+
+### What's bundled
+
+- **Electron runtime** — Chromium + Node.js, no system install required
+- **ffmpeg** — the `ffmpeg-static` binary is unpacked from the asar so the OS can execute it
+- **React UI** — pre-built into `dist/renderer.js` at package time
+
+### Playwright browsers
+
+The Chromium browser is **bundled inside the installer** — end users do not need to install anything separately. The `dist` commands handle this automatically by running `npm run install:browsers` first, which downloads Chromium into `./playwright-browsers/` and electron-builder copies it into the app bundle as `extraResources`.
+
+> This adds ~300 MB to the installer size.
+
+If you need to download the browser manually (e.g. for development without running `npm run dev`):
+
+```bash
+npm run install:browsers
+```
+
+### Troubleshooting: `ELECTRON_RUN_AS_NODE`
+
+If the Electron window does not open and you see errors about `app` being undefined, check whether `ELECTRON_RUN_AS_NODE=1` is set in your shell environment:
+
+```bash
+echo $ELECTRON_RUN_AS_NODE
+```
+
+If it is set, unset it before running or building:
+
+```bash
+unset ELECTRON_RUN_AS_NODE
+npm run dev
+```
+
+The npm scripts already prepend `unset ELECTRON_RUN_AS_NODE` automatically, but a global shell export can override this.
 
 ---
 
@@ -85,6 +152,7 @@ The encryption key is generated on first use and stored at:
 
 ```
 tutorial-recorder/
+├── main.js                    # Electron main process — starts server, opens window
 ├── server.js                  # Express + Socket.io server, API routes
 ├── recorder/
 │   ├── index.js               # Playwright recorder — launches browser, wires up events
@@ -121,9 +189,11 @@ tutorial-recorder/
 
 | Layer | Technology |
 |---|---|
+| Desktop shell | Electron 41 |
 | UI | React 18, Socket.io client |
 | Server | Express 4, Socket.io |
 | Browser automation | Playwright (Chromium) |
 | Video encoding | ffmpeg-static, fluent-ffmpeg |
 | Encryption | Node.js `crypto` (AES-256-CBC) |
 | Bundler | Webpack 5, Babel |
+| Packaging | electron-builder |

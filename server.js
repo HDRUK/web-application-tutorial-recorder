@@ -125,9 +125,35 @@ app.get('*', (_req, res) => {
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 
-const PORT = process.env.PORT || 3535;
-httpServer.listen(PORT, '127.0.0.1', () => {
-  const url = `http://localhost:${PORT}`;
-  console.log(`Tutorial Recorder running at ${url}`);
-  open(url).catch(() => console.log(`Open your browser and go to ${url}`));
-});
+function startServer(port) {
+  return new Promise((resolve, reject) => {
+    httpServer
+      .listen(port, '127.0.0.1', () => {
+        const actual = httpServer.address().port;
+        console.log(`[server] Listening on http://localhost:${actual}`);
+        resolve(actual);
+      })
+      .on('error', (err) => {
+        // Port in use — let the OS pick a free one
+        if (err.code === 'EADDRINUSE') {
+          httpServer.listen(0, '127.0.0.1', () => {
+            resolve(httpServer.address().port);
+          });
+        } else {
+          reject(err);
+        }
+      });
+  });
+}
+
+module.exports = { startServer };
+
+// Standalone mode: `node server.js` or `npm run standalone`
+if (require.main === module) {
+  const PORT = process.env.PORT || 3535;
+  startServer(PORT).then((port) => {
+    const url = `http://localhost:${port}`;
+    console.log(`Tutorial Recorder running at ${url}`);
+    open(url).catch(() => console.log(`Open your browser at ${url}`));
+  });
+}

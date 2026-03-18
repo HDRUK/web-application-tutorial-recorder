@@ -1,6 +1,8 @@
 const ffmpeg = require('fluent-ffmpeg');
-const ffmpegPath = require('ffmpeg-static');
 
+// In a packaged Electron app the binary lives in app.asar.unpacked — the OS
+// can't execute files inside the asar archive directly.
+const ffmpegPath = require('ffmpeg-static').replace('app.asar', 'app.asar.unpacked');
 ffmpeg.setFfmpegPath(ffmpegPath);
 
 class Exporter {

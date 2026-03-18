@@ -1,6 +1,11 @@
 const { chromium } = require('playwright');
 const path = require('path');
+const fs = require('fs');
 const { encrypt } = require('../crypto-util');
+
+// Read once at module load — works inside an Electron asar because Node's fs
+// is patched by Electron to read from asar archives transparently.
+const injectScript = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
 
 function generateId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -30,9 +35,7 @@ class Recorder {
     // Inject the event-capture script on every page load.
     // exposeFunction is set up per-page (see _setupPage) because that is
     // more reliable than context.exposeBinding in Playwright ≥ 1.40.
-    await this.context.addInitScript({
-      path: path.join(__dirname, 'inject.js'),
-    });
+    await this.context.addInitScript({ content: injectScript });
 
     // Wire up new tabs / pop-ups
     this.context.on('page', async (page) => {
